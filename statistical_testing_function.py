@@ -238,6 +238,7 @@ if target_type == 'continuous' and not paired_test:
         print(f"The p-value = {levene_p_value:.4f}). At a significance level of {significance_level}, we reject the null hypothesis. The variances are not equal across the groups.")
         equal_variances = False
 
+
 results = {
     'target_column': target_column,
     'target_type': target_type,
@@ -321,31 +322,137 @@ if target_type == 'continuous' and len(data[independent_column].unique()) == 2 a
                         print("Invalid input. Please enter 'one' or 'two'.")
                         continue
 
-        else:
-            print("The target variable is continuous, but the groups are not normally distributed. We can perform a non-parametric test, such as the Mann-Whitney U test.")
-            results['test_type'] = "Mann-Whitney U test"
-            test_statistic, t_p_value = stats.mannwhitneyu(*(data[data[independent_column] == group][target_column] for group in data[independent_column].unique()), alternative='two-sided')
-            results['test_statistic'] = test_statistic
-            results['p_value'] = t_p_value
-            if t_p_value > significance_level:
-                print(f"The p-value = {t_p_value:.4f}). At a significance level of {significance_level}, we fail to reject the null hypothesis. There is no significant difference in distributions across the groups.")
+    else:
+        print("The target variable is continuous, but the groups are not normally distributed. We can perform a non-parametric test, such as the Mann-Whitney U test.")
+        results['test_type'] = "Mann-Whitney U test"
+        while True:
+            tailed_input = input("Do you want to perform a one-tailed or two-tailed test? (one/two): ").strip().lower()
+            if tailed_input == 'one':
+                while True:
+                    direction_input = input(f"Do you want to test if the median of group 1 {data[independent_column].unique()[0]} is greater than or less than the median of group 2 {data[independent_column].unique()[1]}? (greater/less): ").strip().lower()
+                    if direction_input in ['greater', 'less']:
+                        group1 = data[data[independent_column] == data[independent_column].unique()[0]][target_column]
+                        group2 = data[data[independent_column] == data[independent_column].unique()[1]][target_column]
+                        u_statistic, u_p_value = stats.mannwhitneyu(group1, group2, alternative=direction_input)
+                        results['u_statistic'] = u_statistic
+                        results['u_p_value'] = u_p_value
+                        if u_p_value > significance_level:
+                            print(f"The p-value = {u_p_value:.4f}). At a significance level of {significance_level}, we fail to reject the null hypothesis. There is no significant difference in medians across the groups.")
+                        else:
+                            print(f"The p-value = {u_p_value:.4f}). At a significance level of {significance_level}, we reject the null hypothesis. There is a significant difference in medians across the groups.")
+                        break
+                    else:
+                        print("Invalid input. Please enter 'greater' or 'less'.")
+                        continue
+                break
+            elif tailed_input == 'two':
+                u_statistic, u_p_value = stats.mannwhitneyu(*(data[data[independent_column] == group][target_column] for group in data[independent_column].unique()), alternative='two-sided')
+                results['u_statistic'] = u_statistic
+                results['u_p_value'] = u_p_value
+                if u_p_value > significance_level:
+                    print(f"The p-value = {u_p_value:.4f}). At a significance level of {significance_level}, we fail to reject the null hypothesis. There is no significant difference in medians across the groups.")
+                else:
+                    print(f"The p-value = {u_p_value:.4f}). At a significance level of {significance_level}, we reject the null hypothesis. There is a significant difference in medians across the groups.")
             else:
-                print(f"The p-value = {t_p_value:.4f}). At a significance level of {significance_level}, we reject the null hypothesis. There is a significant difference in distributions across the groups.")
-                
+                print("Invalid input. Please enter 'one' or 'two'.")
+                continue
+
+    if target_type == 'continuous' and paired_test:
+    print("Checking whether the target variable ({target_column}) is normally distributed...")
+    # perform Shapiro-Wilk test for normality on the differences
+    print("Performing Shapiro-Wilk test for normality on {target_column}...")
+    print("H0: The {target_column} is normally distributed. H1: The {target_column} is not normally distributed.")
+    shapiro_test_statistic, shapiro_p_value = stats.shapiro(data[target_column])
+    if shapiro_p_value > significance_level:
+        print(f"The p-value = {shapiro_p_value:.4f}). At a significance level of {significance_level}, we fail to reject the null hypothesis. The differences are normally distributed.")
+        paired_normally_distributed = True
+    else:
+        print(f"The p-value = {shapiro_p_value:.4f}). At a significance level of {significance_level}, we reject the null hypothesis. The differences are not normally distributed.")
+        normally_distributed = False
 
 
-          
+    if target_type == 'continuous' and paired_test and paired_normally_distributed:
+        print("The target variable is continuous, normally distributed,and the test is paired. We can perform a paired t-test.")
+        print("checking whether the differences between the paired observations are normally distributed...")
 
+        results['test_type'] = "Paired t-test"
+        while True:
+            tailed_input = input("Do you want to perform a one-tailed or two-tailed test? (one/two): ").strip().lower()
+            if tailed_input == 'one':
+                while True:
+                    direction_input = input(f"Do you want to test if the mean of the first group is greater than or less than the mean of the second group? (greater/less): ").strip().lower()
+                    if direction_input in ['greater', 'less']:
+                        group1 = data[data[independent_column] == data[independent_column].unique()[0]][target_column]
+                        group2 = data[data[independent_column] == data[independent_column].unique()[1]][target_column]
+                        t_test_statistic, t_p_value = stats.ttest(data[target_column], alternative=direction_input)
+                        results['t_test_statistic'] = t_test_statistic
+                        results['t_p_value'] = t_p_value
+                        if t_p_value > significance_level:
+                            print(f"The p-value = {t_p_value:.4f}). At a significance level of {significance_level}, we fail to reject the null hypothesis. There is no significant difference in means across the groups.")
+                        else:
+                            print(f"The p-value = {t_p_value:.4f}). At a significance level of {significance_level}, we reject the null hypothesis. There is a significant difference in means across the groups.")
+                        break
+                    else:
+                        print("Invalid input. Please enter 'greater' or 'less'.")
+                        continue
+                break
+            elif tailed_input == 'two':
+                t_test_statistic, t_p_value = stats.ttest(data[target_column], alternative='two-sided')
+                results['t_test_statistic'] = t_test_statistic
+                results['t_p_value'] = t_p_value
+                if t_p_value > significance_level:
+                    print(f"The p-value = {t_p_value:.4f}). At a significance level of {significance_level}, we fail to reject the null hypothesis. There is no significant difference in means across the groups.")
+                else:
+                    print(f"The p-value = {t_p_value:.4f}). At a significance level of {significance_level}, we reject the null hypothesis. There is a significant difference in means across the groups.")
+    elif target_type == 'continuous' and paired_test and not paired_normally_distributed:
+        print("The target variable is continuous, but the differences between the paired observations are not normally distributed. We can perform a non-parametric test, such as the Wilcoxon signed-rank test.")
+        results['test_type'] = "Wilcoxon signed-rank test"
+        while True:
+            tailed_input = input("Do you want to perform a one-tailed or two-tailed test? (one/two): ").strip().lower()
+            if tailed_input == 'one':
+                while True:
+                    direction_input = input(f"Do you want to test if the median of the first group is greater than or less than the median of the second group? (greater/less): ").strip().lower()
+                    if direction_input in ['greater', 'less']:
+                        w_statistic, w_p_value = stats.wilcoxon(data[target_column], alternative=direction_input)
+                        results['w_statistic'] = w_statistic
+                        results['w_p_value'] = w_p_value
+                        if w_p_value > significance_level:
+                            print(f"The p-value = {w_p_value:.4f}). At a significance level of {significance_level}, we fail to reject the null hypothesis. There is no significant difference in medians across the groups.")
+                        else:
+                            print(f"The p-value = {w_p_value:.4f}). At a significance level of {significance_level}, we reject the null hypothesis. There is a significant difference in medians across the groups.")
+                        break
+                    else:
+                        print("Invalid input. Please enter 'greater' or 'less'.")
+                        continue
+                break
+            elif tailed_input == 'two':
+                w_statistic, w_p_value = stats.wilcoxon(data[target_column], alternative='two-sided')
+                results['w_statistic'] = w_statistic
+                results['w_p_value'] = w_p_value
+                if w_p_value > significance_level:
+                    print(f"The p-value = {w_p_value:.4f}). At a significance level of {significance_level}, we fail to reject the null hypothesis.")
+                else:
+                    print(f"The p-value = {w_p_value:.4f}). At a significance level of {significance_level}, we reject the null hypothesis. There is a significant difference in medians across the groups.")
 
-
-
-
-
-    
-
-
-
-
-
-
-    
+    if target_type == 'continous' and not paired_test and len(data[independent_column].unique()) > 2:
+        if all(normally_distributed_dict.values()) and equal_variances:
+            print("The target variable is continuous, normally distributed, and the variances are equal across the groups. We can perform a one-way ANOVA test.")
+            results['test_type'] = "One-way ANOVA"
+            anova_test_statistic, anova_p_value = stats.f_oneway(*(data[data[independent_column] == group][target_column] for group in data[independent_column].unique()))
+            results['anova_test_statistic'] = anova_test_statistic
+            results['anova_p_value'] = anova_p_value
+            if anova_p_value > significance_level:
+                print(f"The p-value = {anova_p_value:.4f}). At a significance level of {significance_level}, we fail to reject the null hypothesis. There is no significant difference in means across the groups.")
+            else:
+                print(f"The p-value = {anova_p_value:.4f}). At a significance level of {significance_level}, we reject the null hypothesis. There is a significant difference in means across the groups.")
+        elif all(normally_distributed_dict.values()) and not equal_variances:
+            print("The target variable is continuous, normally distributed, but the variances are not equal across the groups. We can perform a Welch's ANOVA test.")
+            results['test_type'] = "Welch's ANOVA"
+            welch_anova_test_statistic, welch_anova_p_value = stats.ttest_ind(*(data[data[independent_column] == group][target_column] for group in data[independent_column].unique()), equal_var=False)
+            results['welch_anova_test_statistic'] = welch_anova_test_statistic
+            results['welch_anova_p_value'] = welch_anova_p_value
+            if welch_anova_p_value > significance_level:
+                print(f"The p-value = {welch_anova_p_value:.4f}). At a significance level of {significance_level}, we fail to reject the null hypothesis. There is no significant difference in means across the groups.")
+            else:
+                print(f"The p-value = {welch_anova_p_value:.4f}). At a significance level of {significance_level}, we reject the null hypothesis. There is a significant difference in means across the groups.")
+        else: 
