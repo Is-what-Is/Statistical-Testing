@@ -1,0 +1,11 @@
+# Core analysis
+numpy>=1.26
+pandas>=2.2
+scipy>=1.11          # ttest_ind/ttest_rel confidence_interval()
+statsmodels>=0.14    # two-way ANOVA, HC3 robust ANOVA, ART ANOVA
+pingouin>=0.7        # Welch ANOVA, RM ANOVA + sphericity, Friedman, post-hoc tests
+matplotlib>=3.7      # Q-Q plots
+
+# Testing
+pytest>=8.0
+pytest-cov>=5.0
