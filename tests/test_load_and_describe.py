@@ -156,3 +156,60 @@ def test_describe_prints_summary(two_group_data, capsys):
     output = capsys.readouterr().out
     assert "Measurement  [continuous]" in output
     assert "2 groups: ['Control', 'Treatment']" in output
+
+
+# ----- load_data with a DataFrame ------------------------------------------- #
+
+
+def test_load_dataframe(two_group_data, capsys):
+    data = stf.load_data(two_group_data)
+    assert data.shape == (40, 2)
+    assert "Loaded DataFrame: 40 rows x 2 columns." in capsys.readouterr().out
+
+
+def test_dataframe_and_csv_give_the_same_result(write_csv, two_group_data):
+    from_csv = stf.load_data(write_csv(two_group_data))
+    from_frame = stf.load_data(two_group_data)
+    pd.testing.assert_frame_equal(from_csv, from_frame)
+
+
+def test_input_dataframe_is_not_modified(two_group_data):
+    original = two_group_data.assign(Notes=np.nan, Site="London")
+    original.loc[0, "Measurement"] = np.nan
+    original = original.rename(columns={"Group": " Group "})
+    snapshot = original.copy()
+    stf.load_data(original)
+    pd.testing.assert_frame_equal(original, snapshot)
+
+
+def test_dataframe_index_is_reset(two_group_data):
+    data = two_group_data.set_axis(range(100, 140))
+    assert list(stf.load_data(data).index) == list(range(40))
+
+
+def test_dataframe_cleaning_matches_csv_rules(two_group_data, capsys):
+    data = two_group_data.assign(Notes=np.nan, Site="London",
+                                 Score=two_group_data["Measurement"].astype(str))
+    data.loc[[0, 5], "Measurement"] = np.nan
+    cleaned = stf.load_data(data)
+    assert list(cleaned.columns) == ["Group", "Measurement", "Score"]
+    assert len(cleaned) == 38
+    assert pd.api.types.is_float_dtype(cleaned["Score"])  # Numeric text converted.
+    assert "Removed 2 row(s)" in capsys.readouterr().out
+
+
+def test_categorical_dtype_column_is_a_factor(two_group_data):
+    data = stf.load_data(two_group_data.astype({"Group": "category"}))
+    assert stf.classify_column(data["Group"]) == "categorical"
+    assert stf.group_labels(data["Group"]) == ["Control", "Treatment"]
+
+
+def test_empty_dataframe_raises():
+    with pytest.raises(ValueError, match="no data rows"):
+        stf.load_data(pd.DataFrame(columns=["Group", "Measurement"]))
+
+
+@pytest.mark.parametrize("source", [42, None, [1, 2, 3], {"Group": ["A"]}])
+def test_unsupported_source_raises_type_error(source):
+    with pytest.raises(TypeError, match="CSV file or a pandas DataFrame"):
+        stf.load_data(source)

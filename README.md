@@ -61,7 +61,7 @@ user questions, so everything else can be tested directly.
 
 | Layer | Functions | Responsibility |
 |---|---|---|
-| 1. Data | `load_data`, `classify_column`, `describe_dataset` | Read, clean and describe the CSV |
+| 1. Data | `load_data`, `classify_column`, `describe_dataset` | Read (CSV or DataFrame), clean and describe the data |
 | 2. Validation | `validate_input`, `validate_target`, `validate_design`, `validate_paired_design` | Check answers against the data; return `(ok, reason)` |
 | 3. Assumptions | `normality_test`, `variance_test` | Shapiro-Wilk + Q-Q plots; Levene or Mauchly |
 | 4. Decision tree | `recommend_statistical_test`, `available_tests` | Choose the test |
@@ -114,6 +114,17 @@ results = statistical_testing("example_data/two_groups.csv", significance=0.05)
 print(results["p_value"], results["significant"])
 ```
 
+You can also pass a pandas DataFrame you already have in memory (for example one
+loaded from Kaggle or filtered in a notebook). The same cleaning is applied to a
+copy, so your DataFrame is not changed:
+
+```python
+import pandas as pd
+
+df = pd.read_csv("example_data/two_groups.csv")
+results = statistical_testing(df[df["Measurement"] > 0])
+```
+
 From the terminal:
 
 ```bash
@@ -126,7 +137,8 @@ python statistical_testing_function.py example_data/two_groups.csv 0.05
 
 ## How the interactive workflow operates
 
-1. **Load and clean.** The CSV is checked (file exists, is a CSV, not empty).
+1. **Load and clean.** The input is a CSV path or a DataFrame. A CSV is checked
+   (file exists, is a CSV, not empty); a DataFrame is copied and its index reset.
    Every cleaning step is reported:
    * column names are stripped of surrounding whitespace (case is preserved);
    * completely empty columns are dropped;

@@ -166,3 +166,10 @@ def test_invalid_significance_level_raises_before_loading(tmp_path):
 def test_missing_file_raises(tmp_path):
     with pytest.raises(FileNotFoundError):
         stf.statistical_testing(tmp_path / "missing.csv")
+
+
+def test_workflow_accepts_a_dataframe(two_group_data, mock_input, tmp_path):
+    mock_input(["Measurement", "1", "Group", "N", "1", "2"])  # Student t, two-tailed.
+    results = run(two_group_data, tmp_path)
+    assert results["statistical_test"] == stf.STUDENT_T
+    assert results["groups"] == ["Control", "Treatment"]

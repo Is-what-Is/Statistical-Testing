@@ -78,35 +78,37 @@ class UserQuit(Exception):
 # --------------------------------------------------------------------------- #
 
 
-def load_data(file_name: str | Path, min_rows: int = MIN_ROWS) -> pd.DataFrame:
-    """Load a CSV file, report every cleaning step and return the cleaned data.
+def load_data(source: str | Path | pd.DataFrame, min_rows: int = MIN_ROWS) -> pd.DataFrame:
+    """Load a CSV file or a DataFrame, report every cleaning step and return the cleaned data.
+
+    ``source`` is either a path to a .csv file or a pandas DataFrame. A
+    DataFrame is copied first, so the caller's data is never modified, and its
+    index is discarded (rows are renumbered from 0).
 
     Cleaning steps: strip whitespace from column names, drop columns that are
     entirely empty, convert text columns that are fully numeric, drop rows with
     missing values and drop constant columns.
 
     Raises:
+        TypeError: ``source`` is neither a path nor a DataFrame.
         FileNotFoundError: The file does not exist.
-        ValueError: The file is not a readable CSV, is empty, or has too few
-            rows or columns once cleaned.
+        ValueError: The file is not a readable CSV, the data is empty, or it
+            has too few rows or columns once cleaned.
     """
-    path = Path(file_name)
-    if not path.is_file():
-        raise FileNotFoundError(f"The file '{path}' was not found.")
-    if path.suffix.lower() != ".csv":
-        raise ValueError(f"The file '{path}' is not a .csv file.")
+    if isinstance(source, pd.DataFrame):
+        data = source.copy().reset_index(drop=True)
+        source_name = "DataFrame"
+        if data.empty:
+            raise ValueError("The DataFrame contains no data rows.")
+    elif isinstance(source, (str, Path)):
+        data = _read_csv(Path(source))
+        source_name = f"'{Path(source).name}'"
+    else:
+        raise TypeError(
+            f"Expected a path to a CSV file or a pandas DataFrame, got {type(source).__name__}."
+        )
 
-    try:
-        data = pd.read_csv(path)
-    except pd.errors.EmptyDataError as error:
-        raise ValueError(f"The file '{path}' is empty.") from error
-    except (pd.errors.ParserError, UnicodeDecodeError) as error:
-        raise ValueError(f"The file '{path}' could not be parsed as a CSV: {error}") from error
-
-    if data.empty:
-        raise ValueError(f"The file '{path}' contains column headers but no data rows.")
-
-    print(f"Loaded '{path.name}': {len(data)} rows x {len(data.columns)} columns.")
+    print(f"Loaded {source_name}: {len(data)} rows x {len(data.columns)} columns.")
     data.columns = [str(column).strip() for column in data.columns]
 
     empty_columns = [column for column in data.columns if data[column].isna().all()]
@@ -143,6 +145,25 @@ def load_data(file_name: str | Path, min_rows: int = MIN_ROWS) -> pd.DataFrame:
             "At least two usable columns are required (for example a group column "
             "and a measurement column)."
         )
+    return data
+
+
+def _read_csv(path: Path) -> pd.DataFrame:
+    """Read a CSV file, turning pandas' errors into clear messages."""
+    if not path.is_file():
+        raise FileNotFoundError(f"The file '{path}' was not found.")
+    if path.suffix.lower() != ".csv":
+        raise ValueError(f"The file '{path}' is not a .csv file.")
+
+    try:
+        data = pd.read_csv(path)
+    except pd.errors.EmptyDataError as error:
+        raise ValueError(f"The file '{path}' is empty.") from error
+    except (pd.errors.ParserError, UnicodeDecodeError) as error:
+        raise ValueError(f"The file '{path}' could not be parsed as a CSV: {error}") from error
+
+    if data.empty:
+        raise ValueError(f"The file '{path}' contains column headers but no data rows.")
     return data
 
 
@@ -1634,9 +1655,12 @@ def print_summary(results: dict) -> None:
     print("=" * 60)
 
 
-def statistical_testing(file_name: str | Path, significance: float = 0.05,
+def statistical_testing(source: str | Path | pd.DataFrame, significance: float = 0.05,
                         output_dir: str | Path = DEFAULT_OUTPUT_DIR) -> dict | None:
-    """Run the interactive statistical testing workflow on a CSV file.
+    """Run the interactive statistical testing workflow on a CSV file or a DataFrame.
+
+    ``source`` is a path to a .csv file or a pandas DataFrame (which is not
+    modified).
 
     Steps: load and clean the data, describe it, ask for the target and the
     design, optionally test assumptions, recommend a test, let the user
@@ -1646,7 +1670,7 @@ def statistical_testing(file_name: str | Path, significance: float = 0.05,
     Returns the results dictionary, or None if the user quits.
     """
     _check_settings(significance)
-    data = load_data(file_name)
+    data = load_data(source)
     describe_dataset(data)
 
     try:
